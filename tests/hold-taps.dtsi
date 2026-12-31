@@ -6,24 +6,31 @@
 #include <dt-bindings/zmk/keys.h>
 #include <dt-bindings/zmk/kscan_mock.h>
 
+/* Layouts with layer letters and Space thumbs leave the thumbs out, as the keymap does. */
+#ifndef LAYER_HOLD_KEYS
+#define LAYER_HOLD_KEYS 0 1 2 3
+#endif
+
 / {
     behaviors {
         layer_tap_left: layer_tap_left {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
             flavor = "tap-preferred";
-            tapping-term-ms = <165>;
+            tapping-term-ms = <150>;
             quick-tap-ms = <200>;
-            require-prior-idle-ms = <100>;
+            require-prior-idle-ms = <60>;
+            hold-trigger-key-positions = <LAYER_HOLD_KEYS>;
             bindings = <&mo>, <&kp>;
         };
         layer_tap_right: layer_tap_right {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
             flavor = "tap-preferred";
-            tapping-term-ms = <165>;
+            tapping-term-ms = <150>;
             quick-tap-ms = <200>;
-            require-prior-idle-ms = <100>;
+            require-prior-idle-ms = <60>;
+            hold-trigger-key-positions = <LAYER_HOLD_KEYS>;
             bindings = <&mo>, <&kp>;
         };
         cmd_tog: cmd_tog {

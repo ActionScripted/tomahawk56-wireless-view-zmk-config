@@ -13,7 +13,7 @@ before the simulator runs.
 | Case | Scenario | Expectation |
 | --- | --- | --- |
 | 1-fast-roll-through | space↓ A↓ space↑ A↑ in 70 ms | "space a", no Cmd |
-| 2-fast-nested-chord | A tapped fully inside a space press | Cmd+A without waiting for the term |
+| 2-fast-roll-nested | A tapped fully inside a space press | Cmd+A without waiting for the term |
 | 3-typing-streak-long-press | space pressed 60 ms after a tap, held 600 ms | instant Space, no Cmd |
 | 4-deliberate-cmd-chord | space held alone 600 ms, then A | Cmd+A chord |
 | 5-tap-then-hold-repeat | tap space, re-press 60 ms later, hold | Space auto-repeat |

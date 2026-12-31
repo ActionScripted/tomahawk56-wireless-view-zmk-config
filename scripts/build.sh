@@ -19,7 +19,7 @@ export XDG_CACHE_HOME="$CACHE_ROOT"
 BOARD="mikoto@7.3.0//zmk"
 
 usage() {
-  echo "Usage: $0 {init|update|left|right|reset|all|test [suite[/case]]}" >&2
+  echo "Usage: $0 {init|update|left|right|reset|all|inputs|test [suite[/case]]}" >&2
   exit 1
 }
 
@@ -33,20 +33,37 @@ require_init() {
   west zephyr-export
 }
 
+update_sources() {
+  local project
+  # Builds patch these checkouts, which would stop west from switching revisions.
+  # The next build applies the patches again.
+  for project in zmk zmk-rgbled-widget; do
+    if git -C "$project" rev-parse --verify --quiet HEAD >/dev/null 2>&1; then
+      git -C "$project" checkout -- .
+    fi
+  done
+  west update --fetch-opt=--filter=tree:0
+}
+
+# Checksums of the files in this repository that determine the firmware.
+list_inputs() {
+  (cd "$REPOSITORY_ROOT" && find config scripts/build.sh -type f ! -name .DS_Store |
+    LC_ALL=C sort | xargs cksum)
+}
+
 build_firmware() {
-  local artifact_name="$1" shield="$2" snippet="$3"
-  local build_dir="$FIRMWARE_BUILD_ROOT/$artifact_name"
-  shift 3
+  local artifact_name="$1" shield="$2" snippet="${3:-}"
+  local build_dir="$FIRMWARE_BUILD_ROOT/$artifact_name" inputs
+  # Taken before compiling, so an edit made during the build counts as newer.
+  inputs="$(list_inputs)"
   echo "==> Building $artifact_name"
-  if [ -n "$snippet" ]; then
-    west build -s zmk/app -d "$build_dir" -b "$BOARD" -S "$snippet" -- \
-      -DZMK_CONFIG="$ZMK_CONFIG_DIR" -DSHIELD="$shield" "$@"
-  else
-    west build -s zmk/app -d "$build_dir" -b "$BOARD" -- \
-      -DZMK_CONFIG="$ZMK_CONFIG_DIR" -DSHIELD="$shield" "$@"
-  fi
+  west build -s zmk/app -d "$build_dir" -b "$BOARD" ${snippet:+-S "$snippet"} -- \
+    -DZMK_CONFIG="$ZMK_CONFIG_DIR" -DSHIELD="$shield"
   mkdir -p "$ARTIFACT_ROOT"
   cp "$build_dir/zephyr/zmk.uf2" "$ARTIFACT_ROOT/$artifact_name.uf2"
+  # Record what this image was built from, for scripts/version.sh.
+  printf '%s\n' "$inputs" >"$ARTIFACT_ROOT/$artifact_name.inputs"
+  west list -f '{name} {sha}' zmk zephyr zmk-rgbled-widget >"$ARTIFACT_ROOT/$artifact_name.revisions"
   echo "==> artifacts/$artifact_name.uf2"
 }
 
@@ -60,30 +77,31 @@ case "$command" in
     west config --local manifest.path ../../config
     west config --local manifest.file west.yml
     west config --local zephyr.base zephyr
-    west update --fetch-opt=--filter=tree:0
+    update_sources
     west zephyr-export
     ;;
   update)
     require_init
-    west update --fetch-opt=--filter=tree:0
+    update_sources
     ;;
   left)
     require_init
-    build_firmware left "tomahawk56_left nice_view_adapter nice_view" studio-rpc-usb-uart -DCONFIG_ZMK_STUDIO=y
+    build_firmware left "tomahawk56_left nice_view_adapter nice_view" studio-rpc-usb-uart
     ;;
   right)
     require_init
-    build_firmware right "tomahawk56_right nice_view_adapter nice_view" ""
+    build_firmware right "tomahawk56_right nice_view_adapter nice_view"
     ;;
   reset)
     require_init
-    build_firmware reset settings_reset ""
+    build_firmware reset settings_reset
     ;;
   all)
     "$0" left
     "$0" right
     "$0" reset
     ;;
+  inputs) list_inputs ;;
   test)
     python3 "$REPOSITORY_ROOT/scripts/check-test-behaviors.py"
     require_init

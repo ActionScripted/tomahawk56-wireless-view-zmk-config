@@ -20,17 +20,12 @@
 #define MAIN_KEY_COUNT (MAIN_ROW_COUNT * MAIN_COLUMN_COUNT)
 #define THUMB_KEY_COUNT 4
 
-#define SETTINGS_LAYER 4
 #define BLUETOOTH_PROFILE_ROW 0
 #define FIRST_BLUETOOTH_PROFILE_COLUMN 1
 #define BLUETOOTH_PROFILE_COUNT 4
 #define OUTPUT_ROW 1
 #define USB_OUTPUT_COLUMN 1
 #define BLUETOOTH_OUTPUT_COLUMN 2
-
-#ifndef ZMK_RGB_UNDERGLOW_STATUS_CHANNEL_LAYER
-#define ZMK_RGB_UNDERGLOW_STATUS_CHANNEL_LAYER 1
-#endif
 
 BUILD_ASSERT(MAIN_KEY_COUNT + THUMB_KEY_COUNT == LED_COUNT,
              "the LED chain is the 24 main keys followed by the 4 thumbs");
@@ -179,29 +174,20 @@ BUILD_ASSERT(ARRAY_SIZE(thumb_color_maps) == ARRAY_SIZE(main_color_maps),
 BUILD_ASSERT(SETTINGS_LAYER < ARRAY_SIZE(main_color_maps),
              "SETTINGS_LAYER must match L_SET in tomahawk56.keymap");
 
-/* Physical LED indices; both halves snake from the outer top-row key. */
-static const uint8_t main_key_led_indices[MAIN_ROW_COUNT][MAIN_COLUMN_COUNT] = {
-    {5, 4, 3, 2, 1, 0},
-    {6, 7, 8, 9, 10, 11},
-    {17, 16, 15, 14, 13, 12},
-    {18, 19, 20, 21, 22, 23},
-};
-
+/* LED chain position of each key: the main rows snake, then the thumbs follow. */
 static const uint16_t led_indices[LED_COUNT] = {
-    0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13,
-    14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+    5,  4,  3,  2,  1,  0,  /* top row */
+    6,  7,  8,  9,  10, 11, /* second row */
+    17, 16, 15, 14, 13, 12, /* home row */
+    18, 19, 20, 21, 22, 23, /* bottom row */
+    24, 25, 26, 27,         /* thumbs */
 };
 
+/* Colors in the same key order as led_indices. */
 static struct zmk_led_hsb rendered_colors[LED_COUNT];
 
-static const uint8_t (*main_colors_for_layer(uint8_t active_layer)) [MAIN_COLUMN_COUNT] {
-    return active_layer < ARRAY_SIZE(main_color_maps) ? main_color_maps[active_layer]
-                                                      : main_color_maps[0];
-}
-
-static const uint8_t *thumb_colors_for_layer(uint8_t active_layer) {
-    return active_layer < ARRAY_SIZE(thumb_color_maps) ? thumb_color_maps[active_layer]
-                                                       : thumb_color_maps[0];
+static struct zmk_led_hsb *main_key_color(uint8_t row, uint8_t column) {
+    return &rendered_colors[row * MAIN_COLUMN_COUNT + column];
 }
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
@@ -211,9 +197,7 @@ static void highlight_active_bluetooth_profile(void) {
         return;
     }
 
-    uint8_t led_index = main_key_led_indices[BLUETOOTH_PROFILE_ROW]
-                                            [FIRST_BLUETOOTH_PROFILE_COLUMN + active_profile];
-    rendered_colors[led_index] =
+    *main_key_color(BLUETOOTH_PROFILE_ROW, FIRST_BLUETOOTH_PROFILE_COLUMN + active_profile) =
         color_palette[zmk_ble_active_profile_is_connected() ? COLOR_GREEN : COLOR_WHITE];
 }
 
@@ -223,23 +207,26 @@ static void highlight_preferred_output(void) {
                                 ? USB_OUTPUT_COLUMN
                                 : BLUETOOTH_OUTPUT_COLUMN;
 
-    rendered_colors[main_key_led_indices[OUTPUT_ROW][output_column]] = color_palette[COLOR_GREEN];
+    *main_key_color(OUTPUT_ROW, output_column) = color_palette[COLOR_GREEN];
 }
 #endif
 
 int tomahawk56_layer_rgb_render(uint8_t active_layer, uint8_t brightness) {
-    const uint8_t (*main_colors)[MAIN_COLUMN_COUNT] = main_colors_for_layer(active_layer);
-    const uint8_t *thumb_colors = thumb_colors_for_layer(active_layer);
+    /* A layer without a color map shows Base. */
+    if (active_layer >= ARRAY_SIZE(main_color_maps)) {
+        active_layer = 0;
+    }
 
     for (uint8_t row = 0; row < MAIN_ROW_COUNT; row++) {
         for (uint8_t column = 0; column < MAIN_COLUMN_COUNT; column++) {
-            uint8_t led_index = main_key_led_indices[row][column];
-            rendered_colors[led_index] = color_palette[main_colors[row][column]];
+            *main_key_color(row, column) =
+                color_palette[main_color_maps[active_layer][row][column]];
         }
     }
 
     for (uint8_t thumb_index = 0; thumb_index < THUMB_KEY_COUNT; thumb_index++) {
-        rendered_colors[MAIN_KEY_COUNT + thumb_index] = color_palette[thumb_colors[thumb_index]];
+        rendered_colors[MAIN_KEY_COUNT + thumb_index] =
+            color_palette[thumb_color_maps[active_layer][thumb_index]];
     }
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
@@ -249,9 +236,9 @@ int tomahawk56_layer_rgb_render(uint8_t active_layer, uint8_t brightness) {
     }
 #endif
 
-    for (uint8_t led_index = 0; led_index < LED_COUNT; led_index++) {
-        if (rendered_colors[led_index].b > 0) {
-            rendered_colors[led_index].b = brightness;
+    for (uint8_t key = 0; key < LED_COUNT; key++) {
+        if (rendered_colors[key].b > 0) {
+            rendered_colors[key].b = brightness;
         }
     }
 

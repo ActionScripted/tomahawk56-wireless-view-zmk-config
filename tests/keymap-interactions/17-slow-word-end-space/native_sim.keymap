@@ -1,0 +1,35 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * All six layer letters ending a word: Space goes down 100 ms into the letter,
+ * which is released late, at 160 ms. Each must type its letter and a space and
+ * leave every layer off.
+ */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,100)
+        ZMK_MOCK_PRESS(2,3,60)
+        ZMK_MOCK_RELEASE(0,0,40)
+        ZMK_MOCK_RELEASE(2,3,400)
+        ZMK_MOCK_PRESS(0,1,100)
+        ZMK_MOCK_PRESS(2,3,60)
+        ZMK_MOCK_RELEASE(0,1,40)
+        ZMK_MOCK_RELEASE(2,3,400)
+        ZMK_MOCK_PRESS(1,0,100)
+        ZMK_MOCK_PRESS(2,3,60)
+        ZMK_MOCK_RELEASE(1,0,40)
+        ZMK_MOCK_RELEASE(2,3,400)
+        ZMK_MOCK_PRESS(0,2,100)
+        ZMK_MOCK_PRESS(3,3,60)
+        ZMK_MOCK_RELEASE(0,2,40)
+        ZMK_MOCK_RELEASE(3,3,400)
+        ZMK_MOCK_PRESS(0,3,100)
+        ZMK_MOCK_PRESS(3,3,60)
+        ZMK_MOCK_RELEASE(0,3,40)
+        ZMK_MOCK_RELEASE(3,3,400)
+        ZMK_MOCK_PRESS(1,1,100)
+        ZMK_MOCK_PRESS(3,3,60)
+        ZMK_MOCK_RELEASE(1,1,40)
+        ZMK_MOCK_RELEASE(3,3,400)
+    >;
+};

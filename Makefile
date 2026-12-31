@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := help
-.PHONY: setup init update build build-left build-right build-reset keymap test clean distclean
+.PHONY: setup init update build build-left build-right build-reset keymap test test-versions clean distclean
 .PHONY: flash flash-left flash-right flash-reset live-keymap clear-pinned-keymap
+.PHONY: save-version versions
 .PHONY: lint lint-c lint-python lint-shell lint-yaml
 .PHONY: format format-c format-python format-shell hooks help
 
@@ -8,13 +9,13 @@ help: ## Show available commands
 	@echo "Usage: make [command]"
 	@awk '/^# ---$$/ { \
 		getline; \
-		if ($$0 ~ /^# / && $$0 !~ /^# IGNORE/) { \
+		if ($$0 ~ /^# /) { \
 			section = substr($$0, 3); \
 			print "\n" section; \
 		} \
 	} \
 	/^[a-zA-Z_-]+:.*?## / { \
-		if (section && section != "IGNORE") { \
+		if (section) { \
 			split($$0, parts, ":"); \
 			comment = substr($$0, index($$0, "## ") + 3); \
 			printf "  %-18s %s\n", parts[1], comment; \
@@ -52,17 +53,20 @@ build-right: ## Build the right half
 build-reset: ## Build the settings_reset image
 	@$(RUN) ./scripts/build.sh reset
 
-update: ## west update (pull latest pinned zmk/module revisions)
+update: ## Fetch the latest ZMK, Zephyr, and module sources
 	@$(RUN) ./scripts/build.sh update
 
-test: ## Run behavior tests (tests/) on ZMK's native simulator
+test: test-versions ## Run behavior tests (tests/) on ZMK's native simulator
 	@$(RUN) ./scripts/build.sh test "$(TEST)"
 
+test-versions: ## Check saving and selecting firmware versions
+	@./scripts/test-versions.sh
+
 clean: ## Remove build/test output and UF2s (keep downloaded dependencies)
-	@rm -rf .build/firmware .build/keymap .build/tests .build/tmp artifacts
+	@rm -rf .build/firmware .build/keymap .build/tests artifacts
 
 distclean: ## Full reset: remove dependencies and all generated output
-	@rm -rf .build artifacts .west zmk zmk-rgbled-widget modules optional zephyr build
+	@rm -rf .build artifacts
 
 # ---
 # DOCUMENTATION
@@ -81,17 +85,26 @@ keymap: ## Generate docs/keymap.svg from the ZMK keymap
 # ---
 # FLASH (host, not Docker - needs to see the USB drive)
 
-flash: ## Flash both halves in sequence (prompts for each)
-	@./scripts/flash.sh all
+flash: ## Flash both halves in sequence (VERSION=v1 flashes a saved version)
+	@./scripts/flash.sh all $(VERSION)
 
 flash-left: ## Flash the left half
-	@./scripts/flash.sh left
+	@./scripts/flash.sh left $(VERSION)
 
 flash-right: ## Flash the right half
-	@./scripts/flash.sh right
+	@./scripts/flash.sh right $(VERSION)
 
 flash-reset: ## Flash the settings_reset image (clears saved Studio keymap + BT pairings)
 	@./scripts/flash.sh reset
+
+# ---
+# VERSIONS
+
+save-version: ## Tag the current commit and keep its firmware (NOTE="what changed")
+	@./scripts/version.sh save "$$NOTE"
+
+versions: ## List saved versions, newest first
+	@./scripts/version.sh list
 
 # ---
 # DIAGNOSE (host, not Docker - needs the USB serial port)

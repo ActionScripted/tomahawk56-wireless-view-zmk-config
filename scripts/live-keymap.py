@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Compare the running ZMK Studio keymap with the compiled devicetree.
 
+The comparison is with the last local build, so a keyboard running an older
+saved version can show differences that are not Studio bindings.
+
 The command is read-only unless --clear is passed. Clearing sends
 core.reset_settings, which removes Studio-saved bindings without deleting
 Bluetooth pairings, and then confirms the live keymap matches the build.
@@ -126,28 +129,11 @@ def parse_compiled_keymap():
         if not bindings_match:
             sys.exit(f"could not find {node_name} bindings in {COMPILED_DTS_PATH}")
 
-        bindings = []
-        current_binding = []
-        for token in bindings_match.group(1).split():
-            if token.startswith("&"):
-                if current_binding:
-                    bindings.append(current_binding)
-                current_binding = [token]
-            else:
-                current_binding.append(token)
-        bindings.append(current_binding)
-
-        parsed_bindings = []
-        for binding in bindings:
-            parameters = [int(value, 0) for value in binding[1:]]
-            parsed_bindings.append(
-                (
-                    binding[0],
-                    parameters[0] if parameters else 0,
-                    parameters[1] if len(parameters) > 1 else 0,
-                )
-            )
-        layers[node_name] = parsed_bindings
+        layers[node_name] = []
+        for binding in re.findall(r"&[^&]+", bindings_match.group(1)):
+            behavior, *parameters = binding.split()
+            parameters = [int(value, 0) for value in parameters] + [0, 0]
+            layers[node_name].append((behavior, *parameters[:2]))
 
     return layers
 
@@ -287,8 +273,8 @@ def main():
             print("The keyboard is running exactly what the build produced.")
         else:
             print(
-                f"{difference_count} position(s) are pinned by saved ZMK Studio settings "
-                f"and will survive any reflash."
+                f"{difference_count} position(s) differ from the last build. Unless the "
+                f"keyboard runs a saved version, they are pinned by ZMK Studio settings."
             )
             print("Clear them without losing Bluetooth pairings:")
             print("    make clear-pinned-keymap")
@@ -314,7 +300,8 @@ def main():
     else:
         sys.exit(
             f"{remaining_differences} position(s) still differ - reset did not fully "
-            f"apply. Fall back to 'make flash-reset'."
+            f"apply. This is expected if the keyboard runs a saved version instead of "
+            f"the last build; otherwise fall back to 'make flash-reset'."
         )
 
 

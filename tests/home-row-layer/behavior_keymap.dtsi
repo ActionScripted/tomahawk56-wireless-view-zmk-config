@@ -1,6 +1,6 @@
 /*
- * Small layout for isolated layer decisions. The hand names in older case
- * paths describe the gesture; the production behaviors now allow either hand.
+ * Small layout for isolated layer decisions. The hand names in case
+ * paths describe the gesture; the production behaviors allow either hand.
  */
 
 #include "../hold-taps.dtsi"

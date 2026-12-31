@@ -4,7 +4,8 @@
 
 - `config/tomahawk56.keymap` is the source of truth for bindings, layers,
   combos, macros, and custom key behaviors.
-- Do not edit downloaded projects or generated files under `.build/`.
+- Do not leave edits in downloaded projects or generated files under `.build/`;
+  they are discarded. Changes to downloaded sources belong in `config/patches/`.
 - Preserve unrelated working-tree changes. In particular, do not overwrite
   keymap edits that were already present when starting a task.
 
@@ -37,6 +38,17 @@
   synchronization, and behavior forwarding.
 - `config/src/tomahawk56_layer_rgb_renderer.c` owns physical LED mapping and
   rendered frames.
+- `config/src/tomahawk56_fatal.c` reboots on fatal errors, including the stack
+  overflows caught by `CONFIG_HW_STACK_PROTECTION`.
+- `config/src/tomahawk56_studio_reset.c` clears an older Studio keymap when the
+  build id changes.
+- `config/patches/` holds the changes to the downloaded ZMK and LED widget
+  sources, applied by `config/CMakeLists.txt`. To change one, edit the checkout
+  under `.build/west`, then write its `git diff` back to the patch file.
+- Key events and hold-tap timers run on the system workqueue. Put other work,
+  especially flash writes and split sends, on `zmk_workqueue_lowprio_work_q()`.
+- "Go back a version" means `make flash VERSION=<tag>`; `make versions` lists the
+  saved tags.
 - Keep firmware-facing node labels, compatible strings, settings keys, split
   payloads, and keymap bindings stable unless a task explicitly requires a
   compatibility change.

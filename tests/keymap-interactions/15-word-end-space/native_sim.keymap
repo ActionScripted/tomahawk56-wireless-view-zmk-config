@@ -1,0 +1,23 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * D rolled into Space, twice. Released before the threshold, the word types.
+ * Held past it, Space latches Functional even though D is released first; the
+ * next Space unlatches.
+ */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,100)
+        ZMK_MOCK_PRESS(2,3,40)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_RELEASE(2,3,300)
+        ZMK_MOCK_PRESS(0,0,180)
+        ZMK_MOCK_PRESS(2,3,20)
+        ZMK_MOCK_RELEASE(0,0,30)
+        ZMK_MOCK_RELEASE(2,3,30)
+        ZMK_MOCK_PRESS(2,0,30)
+        ZMK_MOCK_RELEASE(2,0,30)
+        ZMK_MOCK_PRESS(2,3,30)
+        ZMK_MOCK_RELEASE(2,3,10)
+    >;
+};

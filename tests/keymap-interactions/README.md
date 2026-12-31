@@ -1,10 +1,11 @@
 # Keymap interaction checks
 
-This 5x4 layout selects real production positions. Before running, the checker
+This 6x4 layout selects real production positions. Before running, the checker
 compares every selected Base, Symbols and Functional binding to the keymap,
-and all six shared hold-tap definitions to their production counterparts.
-Magic only represents layer activation and the transparent/toggle thumbs;
-its mouse actions and application macros are not simulated here.
+along with the Settings combos, the keys that can trigger a layer hold, and all
+six shared hold-tap definitions. Magic
+and Settings only represent layer activation and their thumbs; their other
+actions are not simulated here.
 
 | Case | Expected behavior |
 |---|---|
@@ -20,6 +21,12 @@ its mouse actions and application macros are not simulated here.
 | 10 fast-typing-rolls | dr and same/cross-hand rolls after idle type normally for all six layer letters |
 | 11 fast-nested-typing | those sequences also type when the target releases before the layer letter |
 | 12 overlapping-layer-letters | pairs of layer letters type normally in both release orders |
+| 13 cmd-layer-letters | Cmd+S and Cmd+K send the letter with Cmd and activate no layer |
+| 14 staggered-layer-letters | layer letters 70 ms apart, outside the prior-idle guard, both type |
+| 15 word-end-space | D then Space types when D is released early, and latches Functional when D is held |
+| 16 settings-squeeze | the left pair enters Settings, the right pair leaves and re-enters it, a thumb leaves it, and a slow squeeze does nothing |
+| 17 slow-word-end-space | Space as the next key inside a letter's first 150 ms types the letter and a space, however late the letter is released |
+| 18 early-space-chords | after such a Space, the next word can roll over it, and Cmd applies to Base rather than the layer |
 
 Snapshots check key events, layer changes, and hold-tap decision moments. The
 held-modifier and capitalization cases also check the resulting HID modifier

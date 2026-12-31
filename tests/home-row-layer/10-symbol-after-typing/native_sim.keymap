@@ -1,0 +1,17 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * A held symbol chord pressed 70 ms after the previous letter ("foo-bar"). It
+ * clears the 60 ms prior-idle guard, so it must reach the layer; case 3 pins
+ * the 50 ms side, where it stays a tap.
+ */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(1,0,60)
+        ZMK_MOCK_PRESS(0,0,30)
+        ZMK_MOCK_PRESS(0,1,200)
+        ZMK_MOCK_RELEASE(0,1,30)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};

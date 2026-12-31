@@ -1,0 +1,33 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Squeeze the left pair to enter Settings, where A is silent. The right pair
+ * leaves and re-enters, and a thumb returns to Base. The last squeeze is 110 ms
+ * apart, outside the combo timeout, so A types normally.
+ */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(5,0,60)
+        ZMK_MOCK_PRESS(5,1,30)
+        ZMK_MOCK_RELEASE(5,0,30)
+        ZMK_MOCK_RELEASE(5,1,200)
+        ZMK_MOCK_PRESS(3,0,30)
+        ZMK_MOCK_RELEASE(3,0,200)
+        ZMK_MOCK_PRESS(5,2,60)
+        ZMK_MOCK_PRESS(5,3,30)
+        ZMK_MOCK_RELEASE(5,3,30)
+        ZMK_MOCK_RELEASE(5,2,200)
+        ZMK_MOCK_PRESS(5,2,60)
+        ZMK_MOCK_PRESS(5,3,30)
+        ZMK_MOCK_RELEASE(5,2,30)
+        ZMK_MOCK_RELEASE(5,3,200)
+        ZMK_MOCK_PRESS(2,3,30)
+        ZMK_MOCK_RELEASE(2,3,200)
+        ZMK_MOCK_PRESS(5,0,110)
+        ZMK_MOCK_PRESS(5,1,30)
+        ZMK_MOCK_RELEASE(5,0,30)
+        ZMK_MOCK_RELEASE(5,1,200)
+        ZMK_MOCK_PRESS(3,0,30)
+        ZMK_MOCK_RELEASE(3,0,10)
+    >;
+};

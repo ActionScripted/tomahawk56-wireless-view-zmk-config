@@ -1,4 +1,30 @@
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/tomahawk56_vendor_patches.cmake")
+# Patch the downloaded sources before they compile. Local builds share one checkout
+# between images, so the patches do not depend on the image.
+foreach(project zmk zmk-rgbled-widget)
+  set(checkout "${APPLICATION_SOURCE_DIR}/../../${project}")
+  set(patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/${project}.patch")
+
+  # CI caches checkouts after a build, so they may hold an older patch.
+  if(DEFINED ENV{CI})
+    execute_process(COMMAND git checkout -- . WORKING_DIRECTORY "${checkout}")
+  endif()
+
+  execute_process(COMMAND git apply --reverse --check "${patch}"
+    WORKING_DIRECTORY "${checkout}" RESULT_VARIABLE not_applied ERROR_QUIET)
+  if(not_applied)
+    execute_process(COMMAND git apply "${patch}"
+      WORKING_DIRECTORY "${checkout}" RESULT_VARIABLE failed)
+    if(failed)
+      message(FATAL_ERROR
+        "${patch} does not apply to ${checkout}.\n"
+        "If the checkout holds an older version of the patch, discard it with\n"
+        "  git -C ${checkout} checkout -- .\n"
+        "Otherwise the upstream code changed and the patch needs updating.")
+    endif()
+  endif()
+endforeach()
+
+target_sources(app PRIVATE src/tomahawk56_fatal.c)
 
 target_sources_ifdef(CONFIG_TOMAHAWK56_LAYER_RGB app PRIVATE
   src/tomahawk56_layer_rgb.c

@@ -1,7 +1,7 @@
 #include "../behavior_keymap.dtsi"
 
 /*
- * D then F must hold Option+Control once D reaches 165 ms. Another action must preserve
+ * D then F must hold Option+Control once D reaches 150 ms. Another action must preserve
  * both modifiers. Check both release orders: releasing D first returns to Base
  * while F still holds the modifiers. The final apostrophe must be unmodified.
  */

@@ -1,8 +1,8 @@
 #include "../behavior_keymap.dtsi"
 
 /*
- * Tap Backspace, re-press 60 ms after the first press, and chord A. Both the
- * former 80 ms idle guard and 200 ms repeat window would veto this Shift.
+ * Tap Backspace, re-press 60 ms after the first press, and chord A. An
+ * idle guard or a repeat window on this thumb would block the Shift.
  * The intended output is one Backspace followed by Shift+A on A's press.
  */
 &kscan {

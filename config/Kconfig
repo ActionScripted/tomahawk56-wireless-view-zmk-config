@@ -14,3 +14,17 @@ config TOMAHAWK56_STUDIO_RESET_ON_FLASH
       Drop ZMK Studio bindings on the first boot of each newly built image.
       Studio stores bindings outside the firmware image and reapplies them
       over the compiled keymap. Bluetooth pairings and other settings remain.
+
+# These Bluetooth controller stacks have no prompt, so they cannot be set in a
+# .conf file. Their defaults leave no margin over the worst-case call depth.
+if BT_LL_SW_SPLIT
+
+config BT_CTLR_RX_PRIO_STACK_SIZE
+    int
+    default 1024
+
+config BT_CTLR_RX_STACK_SIZE
+    int
+    default 1536
+
+endif

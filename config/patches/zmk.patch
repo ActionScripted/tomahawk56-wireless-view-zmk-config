@@ -1,0 +1,175 @@
+diff --git a/app/include/zmk/workqueue.h b/app/include/zmk/workqueue.h
+index 5c9addad7..b09c2c1bd 100644
+--- a/app/include/zmk/workqueue.h
++++ b/app/include/zmk/workqueue.h
+@@ -1 +1,18 @@
++#pragma once
++
++#include <zephyr/kernel.h>
++
+ struct k_work_q *zmk_workqueue_lowprio_work_q(void);
++
++/*
++ * Queue for debounced settings writes. They can block for a flash erase, so they
++ * avoid the system workqueue, which runs key events. settings_reset has no
++ * low-priority queue.
++ */
++static inline struct k_work_q *zmk_workqueue_settings_work_q(void) {
++#if IS_ENABLED(CONFIG_ZMK_LOW_PRIORITY_WORK_QUEUE)
++    return zmk_workqueue_lowprio_work_q();
++#else
++    return &k_sys_work_q;
++#endif
++}
+diff --git a/app/src/ble.c b/app/src/ble.c
+index 51b172b9f..c72b48f0b 100644
+--- a/app/src/ble.c
++++ b/app/src/ble.c
+@@ -32,6 +32,7 @@
+ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
+ 
+ #include <zmk/ble.h>
++#include <zmk/workqueue.h>
+ #include <zmk/keys.h>
+ #include <zmk/split/bluetooth/uuid.h>
+ #include <zmk/event_manager.h>
+@@ -278,7 +279,8 @@ static struct k_work_delayable ble_save_work;
+ 
+ static int ble_save_profile(void) {
+ #if IS_ENABLED(CONFIG_SETTINGS)
+-    return k_work_reschedule(&ble_save_work, K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
++    return k_work_reschedule_for_queue(zmk_workqueue_settings_work_q(), &ble_save_work,
++                                       K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
+ #else
+     return 0;
+ #endif
+diff --git a/app/src/endpoints.c b/app/src/endpoints.c
+index 17cdc5d7f..40c3dc075 100644
+--- a/app/src/endpoints.c
++++ b/app/src/endpoints.c
+@@ -14,6 +14,7 @@
+ #include <zmk/hid.h>
+ #include <dt-bindings/zmk/hid_usage_pages.h>
+ #include <zmk/usb_hid.h>
++#include <zmk/workqueue.h>
+ #include <zmk/hog.h>
+ #include <zmk/endpoints.h>
+ #include <zmk/event_manager.h>
+@@ -64,7 +65,8 @@ static struct k_work_delayable endpoints_save_work;
+ 
+ static int endpoints_save_preferred(void) {
+ #if IS_ENABLED(CONFIG_SETTINGS)
+-    return k_work_reschedule(&endpoints_save_work, K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
++    return k_work_reschedule_for_queue(zmk_workqueue_settings_work_q(), &endpoints_save_work,
++                                       K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
+ #else
+     return 0;
+ #endif
+diff --git a/app/src/ext_power_generic.c b/app/src/ext_power_generic.c
+index 3975e038a..92a222a24 100644
+--- a/app/src/ext_power_generic.c
++++ b/app/src/ext_power_generic.c
+@@ -15,6 +15,7 @@
+ #include <zephyr/drivers/gpio.h>
+ 
+ #include <drivers/ext_power.h>
++#include <zmk/workqueue.h>
+ 
+ #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
+ 
+@@ -49,7 +50,8 @@ static struct k_work_delayable ext_power_save_work;
+ 
+ int ext_power_save_state(void) {
+ #if IS_ENABLED(CONFIG_SETTINGS)
+-    int ret = k_work_reschedule(&ext_power_save_work, K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
++    int ret = k_work_reschedule_for_queue(zmk_workqueue_settings_work_q(), &ext_power_save_work,
++                                          K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
+     return MIN(ret, 0);
+ #else
+     return 0;
+diff --git a/app/src/rgb_underglow.c b/app/src/rgb_underglow.c
+index bfdf2ccaf..e6b965d66 100644
+--- a/app/src/rgb_underglow.c
++++ b/app/src/rgb_underglow.c
+@@ -40,7 +40,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
+ #define HUE_MAX 360
+ #define SAT_MAX 100
+ #define BRT_MAX 100
+-#define STATUS_PIXELS_MAX 8
++#define STATUS_PIXELS_MAX 28
+ #define STATUS_CHANNELS_LEN 3
+ 
+ BUILD_ASSERT(CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN <= CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX,
+@@ -198,7 +198,15 @@ static void zmk_rgb_underglow_effect_off(void) {
+ }
+ 
+ static void zmk_rgb_underglow_effect_status_pixel(void) {
+-    for (uint8_t channel = 0; channel < STATUS_CHANNELS_LEN; channel++) {
++    /* Draw the layer map first so battery and connectivity stay visible over it. */
++    static const uint8_t render_order[STATUS_CHANNELS_LEN] = {
++        ZMK_RGB_UNDERGLOW_STATUS_CHANNEL_LAYER,
++        ZMK_RGB_UNDERGLOW_STATUS_CHANNEL_BATTERY,
++        ZMK_RGB_UNDERGLOW_STATUS_CHANNEL_CONNECTIVITY,
++    };
++
++    for (uint8_t order = 0; order < STATUS_CHANNELS_LEN; order++) {
++        uint8_t channel = render_order[order];
+         if (!status_channels[channel].active) {
+             continue;
+         }
+@@ -215,6 +223,11 @@ static void zmk_rgb_underglow_effect_status_pixel(void) {
+ }
+ 
+ static bool zmk_rgb_underglow_status_active(void) {
++    /* Status channels keep their data while off but must not light the LEDs. */
++    if (!state.on) {
++        return false;
++    }
++
+     for (uint8_t channel = 0; channel < STATUS_CHANNELS_LEN; channel++) {
+         if (status_channels[channel].active) {
+             return true;
+@@ -265,7 +278,12 @@ static void zmk_rgb_underglow_tick_handler(struct k_timer *timer) {
+         return;
+     }
+ 
+-    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
++    int result = k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
++
++    /* A static frame needs one tick, unless this one merged with work already in flight. */
++    if (state.current_effect == UNDERGLOW_EFFECT_SOLID && result > 0) {
++        k_timer_stop(timer);
++    }
+ }
+ 
+ K_TIMER_DEFINE(underglow_tick, zmk_rgb_underglow_tick_handler, NULL);
+@@ -343,7 +361,8 @@ static int zmk_rgb_underglow_init(void) {
+ 
+ int zmk_rgb_underglow_save_state(void) {
+ #if IS_ENABLED(CONFIG_SETTINGS)
+-    int ret = k_work_reschedule(&underglow_save_work, K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
++    int ret = k_work_reschedule_for_queue(zmk_workqueue_settings_work_q(), &underglow_save_work,
++                                          K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
+     return MIN(ret, 0);
+ #else
+     return 0;
+@@ -477,7 +496,7 @@ int zmk_rgb_underglow_status_channel_pixels(uint8_t channel, const uint16_t *ind
+     }
+ 
+ #if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER)
+-    if (ext_power != NULL) {
++    if (state.on && ext_power != NULL) {
+         int rc = ext_power_enable(ext_power);
+         if (rc != 0) {
+             LOG_ERR("Unable to enable EXT_POWER: %d", rc);
+@@ -496,7 +515,9 @@ int zmk_rgb_underglow_status_channel_pixels(uint8_t channel, const uint16_t *ind
+         };
+     }
+ 
+-    k_timer_start(&underglow_tick, K_NO_WAIT, K_MSEC(50));
++    if (state.on) {
++        k_timer_start(&underglow_tick, K_NO_WAIT, K_MSEC(50));
++    }
+ 
+     return 0;
+ }

@@ -1,29 +1,49 @@
 /*
- * Selected production keys, compacted into a 5x4 simulator matrix. The checker
- * verifies every binding on Base, Symbols and Functional against the positions
- * below. Magic is only used to check layer activation and transparent thumbs;
- * its hardware mouse actions and application macros are outside this fixture.
+ * Selected production keys, compacted into a 6x4 simulator matrix. The checker
+ * verifies every binding on Base, Symbols and Functional, and the Settings
+ * combos, against the positions below. Magic and Settings only represent layer
+ * activation and their thumbs; their other actions are outside this fixture.
  *
  *     D       F       K       J
  *     S       L     Bspc/S  Bspc/S
  *     '     Tab/C   Esc/A   Space/G
  *     A     Tab/C   Enter/A Space/G
  *     R       E       U       O
+ *    Set     Set     Set     Set     (left pair, then right pair)
  */
+#define LAYER_HOLD_KEYS 0 1 2 3 4 5 6 7 8 9 10 12 13 14 16 17 18 19 20 21 22 23
+
 #include "../hold-taps.dtsi"
 
 #define L_BASE 0
 #define L_SYM 1
 #define L_FUNC 2
 #define L_MAGIC 3
+#define L_SET 4
 
 &kscan {
-    rows = <5>;
+    rows = <6>;
     columns = <4>;
 };
 
 / {
-    test-key-positions = <27 28 32 31 26 33 49 54 34 48 51 50 25 55 52 53 16 15 19 21>;
+    test-key-positions = <27 28 32 31 26 33 49 54 34 48 51 50 25 55 52 53 16 15 19 21 24 36 35 47>;
+
+    combos {
+        compatible = "zmk,combos";
+        settings_left {
+            timeout-ms = <100>;
+            key-positions = <20 21>;
+            bindings = <&tog L_SET>;
+            layers = <L_BASE L_SET>;
+        };
+        settings_right {
+            timeout-ms = <100>;
+            key-positions = <22 23>;
+            bindings = <&tog L_SET>;
+            layers = <L_BASE L_SET>;
+        };
+    };
 
     keymap {
         compatible = "zmk,keymap";
@@ -34,6 +54,7 @@
                 &kp SQT &safe_mt LCTRL TAB &safe_mt LALT ESC &safe_space_mt LGUI SPACE
                 &kp A &safe_mt RCTRL TAB &safe_mt RALT ENTER &safe_space_mt RGUI SPACE
                 &kp R &kp E &kp U &kp O
+                &none &none &none &none
             >;
         };
         symbols_layer {
@@ -43,6 +64,7 @@
                 &kp DOT &trans &trans &cmd_tog LGUI L_SYM
                 &kp HASH &trans &trans &cmd_tog RGUI L_SYM
                 &kp PLUS &kp STAR &kp EXCL &kp PIPE
+                &none &none &none &none
             >;
         };
         functional_layer {
@@ -52,6 +74,7 @@
                 &kp HOME &trans &trans &cmd_tog LGUI L_FUNC
                 &kp LC(UP) &trans &trans &cmd_tog RGUI L_FUNC
                 &kp C_NEXT &kp C_PP &kp LA(BSPC) &kp DEL
+                &none &none &none &none
             >;
         };
         magic_layer {
@@ -60,6 +83,17 @@
                 &none &none &trans &trans
                 &none &trans &trans &cmd_tog LGUI L_MAGIC
                 &none &trans &trans &cmd_tog RGUI L_MAGIC
+                &none &none &none &none
+                &none &none &none &none
+            >;
+        };
+        settings_layer {
+            bindings = <
+                &none &none &none &none
+                &none &none &to L_BASE &to L_BASE
+                &none &to L_BASE &to L_BASE &to L_BASE
+                &none &to L_BASE &to L_BASE &to L_BASE
+                &none &none &none &none
                 &none &none &none &none
             >;
         };

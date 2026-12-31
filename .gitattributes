@@ -1,0 +1,2 @@
+# Context lines in patches start with a space.
+*.patch -whitespace

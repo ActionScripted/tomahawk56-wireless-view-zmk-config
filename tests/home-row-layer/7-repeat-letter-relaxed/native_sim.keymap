@@ -2,15 +2,15 @@
 
 /*
  * A doubled letter typed just outside the prior-idle window ("ss" in "less").
- * The second S lingers while the next letter is tapped, so only a same-key
- * quick-tap guard can keep this as typing rather than a layer chord.
+ * The second S is held past the tapping term while the next letter is tapped,
+ * so only the quick-tap guard keeps this as typing rather than a layer chord.
  */
 &kscan {
     events = <
         ZMK_MOCK_PRESS(0,0,50)
         ZMK_MOCK_RELEASE(0,0,120)
         ZMK_MOCK_PRESS(0,0,30)
-        ZMK_MOCK_PRESS(0,1,30)
+        ZMK_MOCK_PRESS(0,1,200)
         ZMK_MOCK_RELEASE(0,1,30)
         ZMK_MOCK_RELEASE(0,0,10)
     >;

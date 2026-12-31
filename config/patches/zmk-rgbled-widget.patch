@@ -1,0 +1,29 @@
+diff --git a/src/widget.c b/src/widget.c
+index 43e53dd..10e4d68 100644
+--- a/src/widget.c
++++ b/src/widget.c
+@@ -825,12 +825,6 @@ static int led_activity_listener_cb(const zmk_event_t *eh) {
+ #endif
+         break;
+     case ZMK_ACTIVITY_IDLE:
+-        // ZMK does not enter sleep while USB power is present. Start a timer for the portion of
+-        // the sleep timeout that remains after the idle transition so pairing indication still
+-        // stops at CONFIG_ZMK_IDLE_SLEEP_TIMEOUT while the keyboard is charging.
+-        k_work_reschedule(&connectivity_inactivity_work,
+-                          K_MSEC(MAX(0, CONFIG_ZMK_IDLE_SLEEP_TIMEOUT - CONFIG_ZMK_IDLE_TIMEOUT)));
+-        break;
+     case ZMK_ACTIVITY_SLEEP:
+         k_work_cancel_delayable(&connectivity_inactivity_work);
+         stop_connectivity_indications();
+@@ -1469,9 +1463,9 @@ extern void led_process_thread(void *d0, void *d1, void *d2) {
+     }
+ }
+ 
+-// define led_process_thread with stack size 1024, start running it 100 ms after
++// define led_process_thread with stack size 2048, start running it 100 ms after
+ // boot
+-K_THREAD_DEFINE(led_process_tid, 1024, led_process_thread, NULL, NULL, NULL,
++K_THREAD_DEFINE(led_process_tid, 2048, led_process_thread, NULL, NULL, NULL,
+                 K_LOWEST_APPLICATION_THREAD_PRIO, 0, 100);
+ 
+ extern void led_init_thread(void *d0, void *d1, void *d2) {

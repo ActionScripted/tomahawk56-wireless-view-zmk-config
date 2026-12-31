@@ -1,0 +1,18 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Cmd+S and Cmd+K. A layer letter tapped inside a Space hold must arrive as a
+ * letter with Cmd down, without activating its layer.
+ */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(2,3,60)
+        ZMK_MOCK_PRESS(1,0,80)
+        ZMK_MOCK_RELEASE(1,0,40)
+        ZMK_MOCK_RELEASE(2,3,300)
+        ZMK_MOCK_PRESS(3,3,60)
+        ZMK_MOCK_PRESS(0,2,80)
+        ZMK_MOCK_RELEASE(0,2,40)
+        ZMK_MOCK_RELEASE(3,3,10)
+    >;
+};

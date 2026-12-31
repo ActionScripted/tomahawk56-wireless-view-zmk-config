@@ -50,56 +50,30 @@
 #define SYNC_BRIGHTNESS_MASK 0xff
 #define SYNC_UNDERGLOW_ON_FLAG BIT(8)
 
-#define SETTINGS_LAYER 4
-
 struct layer_rgb_state {
     uint8_t layer;
     uint8_t brightness;
     bool underglow_on;
 };
 
-struct rendered_layer_rgb_state {
+/* What the local LEDs show. */
+static struct {
     uint8_t layer;
     uint8_t brightness;
     bool channel_active;
-};
+} rendered = {.layer = UINT8_MAX, .brightness = UINT8_MAX};
+
+static bool startup_underglow_forced_on;
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-struct peripheral_sync_state {
-    struct layer_rgb_state last_sent;
-    uint8_t connection_attempts_remaining;
-};
+/* What the peripheral was last told to show. */
+static struct layer_rgb_state last_sent = {.layer = UINT8_MAX, .brightness = UINT8_MAX};
+static uint8_t connection_attempts_remaining = CONNECTION_SYNC_ATTEMPT_COUNT;
 #else
-struct received_layer_rgb_state {
-    struct layer_rgb_state value;
-    bool initialized;
-};
+/* What the central last asked for. */
+static struct layer_rgb_state received;
+static bool received_initialized;
 #endif
-
-struct layer_rgb_runtime {
-    struct rendered_layer_rgb_state rendered;
-    bool startup_underglow_forced_on;
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    struct peripheral_sync_state peripheral_sync;
-#else
-    struct received_layer_rgb_state received;
-#endif
-};
-
-static struct layer_rgb_runtime runtime = {
-    .rendered =
-        {
-            .layer = UINT8_MAX,
-            .brightness = UINT8_MAX,
-        },
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    .peripheral_sync.last_sent =
-        {
-            .layer = UINT8_MAX,
-            .brightness = UINT8_MAX,
-        },
-#endif
-};
 
 static void layer_rgb_work_handler(struct k_work *work);
 K_WORK_DELAYABLE_DEFINE(layer_rgb_work, layer_rgb_work_handler);
@@ -109,12 +83,10 @@ static void schedule_layer_rgb(k_timeout_t delay) {
     k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &layer_rgb_work, delay);
 }
 
-static void invalidate_rendered_frame(void) { runtime.rendered.layer = UINT8_MAX; }
+static void invalidate_rendered_frame(void) { rendered.layer = UINT8_MAX; }
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-static void invalidate_peripheral_sync(void) {
-    runtime.peripheral_sync.last_sent.layer = UINT8_MAX;
-}
+static void invalidate_peripheral_sync(void) { last_sent.layer = UINT8_MAX; }
 #endif
 
 /* A connected peripheral follows central activity; a disconnected one falls back locally. */
@@ -138,16 +110,16 @@ static bool read_desired_state(struct layer_rgb_state *desired) {
     desired->brightness = zmk_rgb_underglow_calc_brt(0).b;
 #else
     /* Show Base locally until the central connects and discovers behaviors. */
-    if (!runtime.received.initialized) {
-        if (zmk_rgb_underglow_get_state(&runtime.received.value.underglow_on) < 0) {
+    if (!received_initialized) {
+        if (zmk_rgb_underglow_get_state(&received.underglow_on) < 0) {
             return false;
         }
 
-        runtime.received.value.brightness = zmk_rgb_underglow_calc_brt(0).b;
-        runtime.received.initialized = true;
+        received.brightness = zmk_rgb_underglow_calc_brt(0).b;
+        received_initialized = true;
     }
 
-    *desired = runtime.received.value;
+    *desired = received;
 #endif
     return true;
 }
@@ -155,9 +127,8 @@ static bool read_desired_state(struct layer_rgb_state *desired) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 /* Return the next retry delay, or zero when the peripheral is up to date. */
 static uint32_t synchronize_peripheral(const struct layer_rgb_state *desired) {
-    struct layer_rgb_state *last_sent = &runtime.peripheral_sync.last_sent;
-    if (desired->layer == last_sent->layer && desired->brightness == last_sent->brightness &&
-        desired->underglow_on == last_sent->underglow_on) {
+    if (desired->layer == last_sent.layer && desired->brightness == last_sent.brightness &&
+        desired->underglow_on == last_sent.underglow_on) {
         return 0;
     }
 
@@ -173,16 +144,16 @@ static uint32_t synchronize_peripheral(const struct layer_rgb_state *desired) {
     };
 
     /* Claim before the blocking send so a concurrent invalidation survives. */
-    *last_sent = *desired;
+    last_sent = *desired;
 
     if (zmk_split_central_invoke_behavior(0, &binding, event, true) != 0) {
         invalidate_peripheral_sync();
         return RENDER_RETRY_DELAY_MS;
     }
 
-    if (runtime.peripheral_sync.connection_attempts_remaining > 0) {
-        runtime.peripheral_sync.connection_attempts_remaining--;
-        if (runtime.peripheral_sync.connection_attempts_remaining > 0) {
+    if (connection_attempts_remaining > 0) {
+        connection_attempts_remaining--;
+        if (connection_attempts_remaining > 0) {
             /* Queue acceptance is not a delivery acknowledgement. */
             invalidate_peripheral_sync();
             return CONNECTION_SYNC_RETRY_DELAY_MS;
@@ -205,7 +176,7 @@ static void layer_rgb_connected(struct bt_conn *connection, uint8_t error) {
 
     /* GATT behavior discovery finishes after the connection callback. */
     invalidate_peripheral_sync();
-    runtime.peripheral_sync.connection_attempts_remaining = CONNECTION_SYNC_ATTEMPT_COUNT;
+    connection_attempts_remaining = CONNECTION_SYNC_ATTEMPT_COUNT;
     schedule_layer_rgb(K_MSEC(CONNECTION_SYNC_RETRY_DELAY_MS));
 }
 
@@ -226,49 +197,47 @@ static int align_peripheral_underglow(bool effective_on) {
 }
 #endif
 
-static void update_rendered_frame(const struct layer_rgb_state *desired, bool effective_on,
-                                  bool *retry) {
+/* False means the frame was rejected and the caller must retry. */
+static bool update_rendered_frame(const struct layer_rgb_state *desired, bool effective_on) {
     if (!effective_on || desired->brightness == 0) {
-        if (runtime.rendered.channel_active && tomahawk56_layer_rgb_clear() != 0) {
-            *retry = true;
-            return;
+        if (rendered.channel_active && tomahawk56_layer_rgb_clear() != 0) {
+            return false;
         }
 
-        runtime.rendered.channel_active = false;
-        return;
+        rendered.channel_active = false;
+        return true;
     }
 
-    if (runtime.rendered.channel_active && desired->layer == runtime.rendered.layer &&
-        desired->brightness == runtime.rendered.brightness) {
-        return;
+    if (rendered.channel_active && desired->layer == rendered.layer &&
+        desired->brightness == rendered.brightness) {
+        return true;
     }
 
     /* Claim before rendering so a concurrent dynamic-state invalidation survives. */
-    runtime.rendered.layer = desired->layer;
-    runtime.rendered.brightness = desired->brightness;
+    rendered.layer = desired->layer;
+    rendered.brightness = desired->brightness;
 
     if (tomahawk56_layer_rgb_render(desired->layer, desired->brightness) != 0) {
         invalidate_rendered_frame();
-        *retry = true;
-        return;
+        return false;
     }
 
-    runtime.rendered.channel_active = true;
+    rendered.channel_active = true;
+    return true;
 }
 
 static void layer_rgb_work_handler(struct k_work *work) {
     ARG_UNUSED(work);
 
-    bool retry = false;
-    uint32_t retry_delay_ms = RENDER_RETRY_DELAY_MS;
+    uint32_t retry_delay_ms = 0;
 
     /* A persisted manual-off state does not carry across a power cycle. */
-    if (!runtime.startup_underglow_forced_on) {
+    if (!startup_underglow_forced_on) {
         if (zmk_rgb_underglow_on() < 0) {
             schedule_layer_rgb(K_MSEC(RENDER_RETRY_DELAY_MS));
             return;
         }
-        runtime.startup_underglow_forced_on = true;
+        startup_underglow_forced_on = true;
     }
 
     struct layer_rgb_state desired = {0};
@@ -282,11 +251,7 @@ static void layer_rgb_work_handler(struct k_work *work) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
     struct layer_rgb_state peripheral_state = desired;
     peripheral_state.underglow_on = effective_on;
-    uint32_t sync_retry_delay_ms = synchronize_peripheral(&peripheral_state);
-    if (sync_retry_delay_ms != 0) {
-        retry = true;
-        retry_delay_ms = sync_retry_delay_ms;
-    }
+    retry_delay_ms = synchronize_peripheral(&peripheral_state);
 #else
     if (align_peripheral_underglow(effective_on) < 0) {
         schedule_layer_rgb(K_MSEC(RENDER_RETRY_DELAY_MS));
@@ -294,25 +259,25 @@ static void layer_rgb_work_handler(struct k_work *work) {
     }
 #endif
 
-    update_rendered_frame(&desired, effective_on, &retry);
+    if (!update_rendered_frame(&desired, effective_on) && retry_delay_ms == 0) {
+        retry_delay_ms = RENDER_RETRY_DELAY_MS;
+    }
 
-    if (retry) {
+    if (retry_delay_ms != 0) {
         schedule_layer_rgb(K_MSEC(retry_delay_ms));
     }
 }
 
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 static int layer_rgb_listener(const zmk_event_t *event) {
     ARG_UNUSED(event);
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
     invalidate_rendered_frame();
     invalidate_peripheral_sync();
-#endif
     schedule_layer_rgb(K_NO_WAIT);
     return 0;
 }
 
 ZMK_LISTENER(tomahawk56_layer_rgb, layer_rgb_listener);
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 ZMK_SUBSCRIPTION(tomahawk56_layer_rgb, zmk_layer_state_changed);
 
 /* Profile and endpoint state changes affect only the central's Settings frame. */
@@ -436,18 +401,18 @@ static int layer_rgb_sync_pressed(struct zmk_behavior_binding *binding,
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
         invalidate_peripheral_sync();
 #else
-        zmk_rgb_underglow_get_state(&runtime.received.value.underglow_on);
-        runtime.received.value.brightness = zmk_rgb_underglow_calc_brt(0).b;
+        zmk_rgb_underglow_get_state(&received.underglow_on);
+        received.brightness = zmk_rgb_underglow_calc_brt(0).b;
 #endif
         schedule_layer_rgb(K_NO_WAIT);
         return ZMK_BEHAVIOR_OPAQUE;
     }
 
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    runtime.received.value.layer = binding->param1;
-    runtime.received.value.brightness = binding->param2 & SYNC_BRIGHTNESS_MASK;
-    runtime.received.value.underglow_on = (binding->param2 & SYNC_UNDERGLOW_ON_FLAG) != 0;
-    runtime.received.initialized = true;
+    received.layer = binding->param1;
+    received.brightness = binding->param2 & SYNC_BRIGHTNESS_MASK;
+    received.underglow_on = (binding->param2 & SYNC_UNDERGLOW_ON_FLAG) != 0;
+    received_initialized = true;
     schedule_layer_rgb(K_NO_WAIT);
 #endif
     return ZMK_BEHAVIOR_OPAQUE;
@@ -472,9 +437,6 @@ BEHAVIOR_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL, CONFIG_KERNEL_IN
                         &layer_rgb_sync_driver_api);
 
 static int layer_rgb_init(void) {
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    runtime.peripheral_sync.connection_attempts_remaining = CONNECTION_SYNC_ATTEMPT_COUNT;
-#endif
     schedule_layer_rgb(K_MSEC(STARTUP_RENDER_DELAY_MS));
     return 0;
 }

@@ -7,3 +7,6 @@ __pycache__
 
 # Finished firmware copied out of the build tree
 /artifacts/
+
+# Saved firmware versions; each has a matching git tag
+/versions/

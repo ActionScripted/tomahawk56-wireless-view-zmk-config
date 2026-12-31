@@ -1,0 +1,18 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Layer letters 70 ms apart, just outside the prior-idle guard, so the second
+ * one makes its own hold decision. Both must still type.
+ */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,70)
+        ZMK_MOCK_PRESS(0,1,30)
+        ZMK_MOCK_RELEASE(0,0,60)
+        ZMK_MOCK_RELEASE(0,1,300)
+        ZMK_MOCK_PRESS(0,2,70)
+        ZMK_MOCK_PRESS(0,3,30)
+        ZMK_MOCK_RELEASE(0,2,60)
+        ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};

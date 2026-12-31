@@ -1,6 +1,6 @@
 #include "../behavior_keymap.dtsi"
 
-/* Latch the layer with each Space thumb, re-press within the old 125 ms window and chord Cmd, then unlatch. No accidental toggle or stuck layer may survive the final tap. */
+/* Latch the layer with each Space thumb, re-press 50 ms later and chord Cmd, then unlatch. No accidental toggle or stuck layer may survive the final tap. */
 &kscan {
     events = <
         ZMK_MOCK_PRESS(0,1,180)

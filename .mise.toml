@@ -1,69 +1,27 @@
 [tools]
-clang-format = "22.1.8"
-lefthook = "2.1.10"
-ruff = "0.16.2"
-shellcheck = "0.11.0"
-shfmt = "3.13.1"
+clang-format = "23.1.7"
+lefthook = "2.3.2"
+ruff = "0.17.7"
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
 yamllint = "1.38.0"
 "pipx:keymap-drawer" = "0.23.0"
 
 [tasks.lint-c]
 description = "Check repository-owned C formatting"
-usage = 'arg "[files]" var=#true help="files to lint (default: config/src C sources and headers)"'
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-if [ -n "${usage_files:-}" ]; then
-  read -r -a files <<<"$usage_files"
-else
-  files=(config/src/*.c config/src/*.h)
-fi
-clang-format --dry-run --Werror "${files[@]}"
-'''
+run = "clang-format --dry-run --Werror config/src/*.c config/src/*.h"
 
 [tasks.lint-python]
 description = "Run Ruff checks on Python tools"
-usage = 'arg "[files]" var=#true help="files to lint (default: scripts/*.py)"'
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-if [ -n "${usage_files:-}" ]; then
-  read -r -a files <<<"$usage_files"
-else
-  files=(scripts/*.py)
-fi
-ruff check "${files[@]}"
-ruff format --check "${files[@]}"
-'''
+run = "ruff check scripts/*.py && ruff format --check scripts/*.py"
 
 [tasks.lint-shell]
 description = "shellcheck + shfmt (2-space indent, indented case arms) on shell scripts"
-usage = 'arg "[files]" var=#true help="files to lint (default: scripts/*.sh)"'
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-if [ -n "${usage_files:-}" ]; then
-  read -r -a files <<<"$usage_files"
-else
-  files=(scripts/*.sh)
-fi
-shellcheck "${files[@]}"
-shfmt -i 2 -ci -d "${files[@]}"
-'''
+run = "shellcheck scripts/*.sh && shfmt -i 2 -ci -d scripts/*.sh"
 
 [tasks.lint-yaml]
 description = "yamllint on YAML files"
-usage = 'arg "[files]" var=#true help="files to lint (default: repository YAML configuration and workflows)"'
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-if [ -n "${usage_files:-}" ]; then
-  read -r -a files <<<"$usage_files"
-else
-  files=(compose.yaml build.yaml keymap_drawer.config.yaml lefthook.yml .github/workflows/*.yml)
-fi
-yamllint "${files[@]}"
-'''
+run = "yamllint compose.yaml build.yaml keymap_drawer.config.yaml lefthook.yml .github/workflows/*.yml"
 
 [tasks.format-c]
 description = "Format repository-owned C sources and headers"

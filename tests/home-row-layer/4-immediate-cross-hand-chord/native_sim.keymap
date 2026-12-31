@@ -2,7 +2,7 @@
 
 /*
  * A quick nested cross-hand sequence is indistinguishable from typing. The
- * second key's release must not force a layer before the 165 ms hold threshold.
+ * second key's release must not force a layer before the 150 ms hold threshold.
  */
 &kscan {
     events = <

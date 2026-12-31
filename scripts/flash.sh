@@ -16,7 +16,7 @@ BOOTLOADER_VOLUME_PREFIX="MIKOTO-BOOT"
 
 is_mountpoint() {
   local directory="${1%/}"
-  mount | grep -qF " on $directory ("
+  grep -qF " on $directory (" <<<"$(mount)"
 }
 
 looks_like_uf2_volume() {
@@ -33,7 +33,7 @@ looks_like_uf2_volume() {
 
 find_unmounted_uf2_disk() {
   diskutil list external 2>/dev/null |
-    awk -v name="$BOOTLOADER_VOLUME_PREFIX" '$0 ~ name { print $NF; exit }'
+    awk -v name="$BOOTLOADER_VOLUME_PREFIX" '$0 ~ name && !found++ { print $NF }'
 }
 
 # macOS sometimes fails to auto-mount the bootloader volume even though the USB
@@ -52,7 +52,7 @@ rescue_mount() {
   diskutil mount "$disk_id" >/dev/null 2>&1 || true
   sleep 1
   # diskutil can succeed without mounting; the mount table is authoritative.
-  mount | grep -q "^/dev/${disk_id}[s ]"
+  grep -q "^/dev/${disk_id}[s ]" <<<"$(mount)"
 }
 
 find_single_uf2_mount() {
@@ -175,11 +175,12 @@ EOF
 
 flash_one() {
   local target="$1"
-  local uf2_path="artifacts/$target.uf2"
+  local uf2_path="$FIRMWARE_DIR/$target.uf2"
   [ -f "$uf2_path" ] || {
-    echo "Missing $uf2_path - run 'make $target' first." >&2
+    echo "Missing $uf2_path - run 'make build', or 'make versions' to list saved versions." >&2
     exit 1
   }
+  echo "==> Flashing $uf2_path"
 
   case "$target" in
     left) echo "Connect the left half via USB-C, squeeze the two lower outer keys for Settings, then tap the top-left corner (red)." ;;
@@ -222,6 +223,9 @@ flash_one() {
 }
 
 target="${1:-}"
+# An optional second argument selects a saved version instead of the last build.
+FIRMWARE_DIR="artifacts"
+[ -z "${2:-}" ] || FIRMWARE_DIR="versions/$2"
 case "$target" in
   left | right | reset) flash_one "$target" ;;
   all)
@@ -229,7 +233,7 @@ case "$target" in
     flash_one right
     ;;
   *)
-    echo "Usage: $0 {left|right|reset|all}" >&2
+    echo "Usage: $0 {left|right|reset|all} [version]" >&2
     exit 1
     ;;
 esac

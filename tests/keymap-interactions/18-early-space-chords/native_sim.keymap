@@ -1,0 +1,23 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Space pressed 100 ms into a layer letter. First S with the next word's O
+ * rolled over Space: "s o", with no Cmd. Then D with K tapped inside a held
+ * Space: D types, and Cmd+K is sent from Base rather than the layer.
+ */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,100)
+        ZMK_MOCK_PRESS(2,3,60)
+        ZMK_MOCK_RELEASE(1,0,60)
+        ZMK_MOCK_PRESS(4,3,30)
+        ZMK_MOCK_RELEASE(2,3,50)
+        ZMK_MOCK_RELEASE(4,3,300)
+        ZMK_MOCK_PRESS(0,0,100)
+        ZMK_MOCK_PRESS(2,3,100)
+        ZMK_MOCK_PRESS(0,2,60)
+        ZMK_MOCK_RELEASE(0,2,40)
+        ZMK_MOCK_RELEASE(2,3,20)
+        ZMK_MOCK_RELEASE(0,0,300)
+    >;
+};
